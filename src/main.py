@@ -42,6 +42,18 @@ OEM_KEYWORDS = [
 
 UNVERIFIED_PLACEHOLDER = "not publicly verified on supplied website"
 
+def parse_city_state(address: str) -> tuple[str, str]:
+    """Extract (city, state) from a Google Places formattedAddress string."""
+    if not address:
+        return "", ""
+    match = re.search(
+        r"(?:^|,\s*)([^,]+),\s*([A-Z]{2})(?:\s+\d{5}(?:-\d{4})?)?(?:,\s*(?:USA|United States))?$",
+        address.strip(),
+    )
+    if match:
+        return match.group(1).strip(), match.group(2).strip()
+    return address.strip(), ""
+
 def safe_clean_str(val: Any) -> str:
     """Safely converts pandas values to string without turning NaN into 'nan'."""
     if pd.isna(val) or val is None:
@@ -78,6 +90,21 @@ def evaluate_export_readiness(
     weights: dict[str, float] | None = None,
 ) -> dict[str, Any]:
     """Calculates a composite Export Readiness Index (0 - 100) and component breakdown."""
+    raw_sim = row.get("Ranking_Score")
+    baseline_match = safe_clean_str(row.get("Baseline_Match", ""))
+
+    # Early exit before setting up weights or scoring pillars
+    if pd.isna(raw_sim) or baseline_match == "insufficient comparable evidence":
+        return {
+            "Readiness_Score": float("nan"),
+            "Readiness_Tier": "",
+            "Sim_Points": float("nan"),
+            "Export_Points": float("nan"),
+            "Cert_Points": float("nan"),
+            "OEM_Points": float("nan"),
+            "Export_Signals_Found": "",
+        }
+
     if weights is None:
         weights = {
             "similarity": 40.0,
@@ -91,6 +118,7 @@ def evaluate_export_readiness(
     norm_sim = calibrate_similarity(raw_score)
     sim_pts = round(norm_sim * weights["similarity"], 2)
     evidence_fields = [
+        safe_clean_str(row.get("Export_International_Evidence", "")),
         safe_clean_str(row.get("Products_Product_Families", "")),
         safe_clean_str(row.get("Products_Specific_Offerings", "")),
         safe_clean_str(row.get("Capabilities_Manufacturing", "")),
@@ -197,7 +225,8 @@ def run_pipeline(api_key: str, query: str, max_results: int):
     for _, row in candidates_df.iterrows():
         company_name = row.get("name", "Unknown")
         website = row.get("website", "")
-        address = row.get("address", "Indiana")
+        address = row.get("address", "")
+        city, state = parse_city_state(address)
 
         if website and not website.startswith(("http://", "https://")):
             website = "https://" + website
@@ -205,8 +234,8 @@ def run_pipeline(api_key: str, query: str, max_results: int):
         profile_input = {
             "Company_Name_Normalized": company_name,
             "Company_Website_Input": website,
-            "City_Normalized": address,
-            "State_Normalized": "Indiana",
+            "City_Normalized": city,
+            "State_Normalized": state
         }
 
         if website:
@@ -245,11 +274,24 @@ def run_pipeline(api_key: str, query: str, max_results: int):
         readiness_metrics = ui_df.apply(evaluate_export_readiness, axis=1, result_type="expand")
         ui_df = pd.concat([ui_df, readiness_metrics], axis=1)
 
-        ui_df["Raw_Similarity"] = ui_df["Ranking_Score"].apply(lambda x: f"{x * 100:.1f}%" if pd.notna(x) else "0.0%")
-        ui_df["Composite_Readiness"] = ui_df["Readiness_Score"].apply(lambda x: f"{x:.1f} / 100")
+        # ui_df["Raw_Similarity"] = ui_df["Ranking_Score"].apply(lambda x: f"{x * 100:.1f}%" if pd.notna(x) else "0.0%")
+        # ui_df["Composite_Readiness"] = ui_df["Readiness_Score"].apply(lambda x: f"{x:.1f} / 100")
+        # ui_df["Score"] = ui_df["Raw_Similarity"]
+        # ui_df["Best_Match"] = ui_df["Baseline_Match"]
+        # ui_df = ui_df.sort_values(by="Readiness_Score", ascending=False)
+        ui_df["Raw_Similarity"] = ui_df["Ranking_Score"].apply(
+            lambda x: f"{x * 100:.1f}%" if pd.notna(x) else ""
+        )
+        ui_df["Composite_Readiness"] = ui_df["Readiness_Score"].apply(
+            lambda x: f"{x:.1f} / 100" if pd.notna(x) else "Manual Review"
+        )
         ui_df["Score"] = ui_df["Raw_Similarity"]
         ui_df["Best_Match"] = ui_df["Baseline_Match"]
-        ui_df = ui_df.sort_values(by="Readiness_Score", ascending=False)
+        ui_df = ui_df.sort_values(
+            by=["Readiness_Score", "Company_Name_Normalized"],
+            ascending=[False, True],
+            na_position="last",
+        )
 
         score_cols = ui_df[["Company_Name_Normalized", "Readiness_Score", "Readiness_Tier"]].drop_duplicates(
             subset=["Company_Name_Normalized"]
