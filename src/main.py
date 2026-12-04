@@ -1,3 +1,7 @@
+"""
+Indiana Export Readiness Scoring Pipeline a lot of the helper functions can be moved out of main into another file run_pipeline() is the main entry point
+for the Streamlit app, which calls the other functions to generate candidates, scrape their websites, and score them for export readiness.
+"""
 from pathlib import Path
 import re
 from typing import Any, Mapping
@@ -274,11 +278,6 @@ def run_pipeline(api_key: str, query: str, max_results: int):
         readiness_metrics = ui_df.apply(evaluate_export_readiness, axis=1, result_type="expand")
         ui_df = pd.concat([ui_df, readiness_metrics], axis=1)
 
-        # ui_df["Raw_Similarity"] = ui_df["Ranking_Score"].apply(lambda x: f"{x * 100:.1f}%" if pd.notna(x) else "0.0%")
-        # ui_df["Composite_Readiness"] = ui_df["Readiness_Score"].apply(lambda x: f"{x:.1f} / 100")
-        # ui_df["Score"] = ui_df["Raw_Similarity"]
-        # ui_df["Best_Match"] = ui_df["Baseline_Match"]
-        # ui_df = ui_df.sort_values(by="Readiness_Score", ascending=False)
         ui_df["Raw_Similarity"] = ui_df["Ranking_Score"].apply(
             lambda x: f"{x * 100:.1f}%" if pd.notna(x) else ""
         )
