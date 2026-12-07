@@ -1,7 +1,7 @@
 # Project-Pathfinder
 
 ### Deployed Run Instructions
-Dashboard Link: [INSERT DEPLOYED URL HERE] Note - Final build not deployed yet
+Dashboard Link: [Here](https://project-pathfinder.streamlit.app/)
 
 (No installation required—runs directly in your web browser.)
 
@@ -11,7 +11,7 @@ Dashboard Link: [INSERT DEPLOYED URL HERE] Note - Final build not deployed yet
 
 2. Enter Your Configuration (Left Sidebar):
 
-    - Google API Key: Paste your Google Places API key, you can setup a new key here: https://developers.google.com/maps/documentation/places/web-service/get-api-key. Here is also a helpful tutorial video online if you need extra guidance generating a key: https://www.youtube.com/watch?v=uISyqtl3n1c
+    - Google API Key: Paste your Google Places API key, you can setup a new key here: https://developers.google.com/maps/documentation/places/web-service/get-api-key. Make sure you save that key and do not share it with others. Here is a helpful tutorial video online for setting up these apis if you need extra guidance generating a key, just ensure you enable the new api instead of the old one the video uses as an example: https://www.youtube.com/watch?v=uISyqtl3n1c
 
     - Search Query: Type the industry and location you want to target (e.g., medical device manufacturing in Indiana).
 
